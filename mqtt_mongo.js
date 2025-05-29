@@ -29,10 +29,29 @@ async function main() {
     password: pw
   });
 
-  mq.on('connect', () => {
-    console.log('Connected to MQTT broker');
-    mq.subscribe('automaatio/#');
-  });
+ let dataSendingEnabled = true;
+
+mq.on('message', async (topic, message) => {
+  // Ohjausviesti: kytkee datan siirron päälle/pois
+  if (topic === 'control/enable') {
+    const flag = message.toString('utf8') === 'true';
+    dataSendingEnabled = flag;
+    console.log(`Data sending ${flag ? 'enabled' : 'disabled'}`);
+    return;
+  }
+
+  // Jos siirto on pois päältä, älä tee mitään
+  if (!dataSendingEnabled) return;
+
+  try {
+    const obj = JSON.parse(message.toString('utf8'));
+    console.log(obj.Time, obj.T, obj.H, obj.DP, obj.pCount);
+    await myColl.insertOne(obj);
+    console.log('An entry was inserted successfully');
+  } catch (err) {
+    console.error('Failed to insert data:', err);
+  }
+});
 
   mq.on('message', async (topic, message) => {
     try {
